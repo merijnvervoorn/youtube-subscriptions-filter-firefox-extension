@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>YT Sub Filter Settings</title>
+  <style>
+    :root {
+      --bg-color: #ffffff;
+      --text-color: #333333;
+      --border-color: #dddddd;
+      --primary: #ff0000;
+      --primary-hover: #cc0000;
+      --secondary: #f1f1f1;
+      --secondary-hover: #e1e1e1;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-color: #1e1e1e;
+        --text-color: #ffffff;
+        --border-color: #333333;
+        --secondary: #2c2c2c;
+        --secondary-hover: #3d3d3d;
+      }
+    }
+    
+    * { box-sizing: border-box; }
+    
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: var(--bg-color); color: var(--text-color); margin: 0; padding: 20px; width: 450px; min-height: 500px;}
+    h1 { font-size: 20px; margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 10px; }
+    h1 img { width: 28px; height: 28px; border-radius: 4px; }
+    p.desc { opacity: 0.8; margin-bottom: 15px; font-size: 13px; line-height: 1.4; }
+    
+    /* Tabs Navigation */
+    .tabs { display: flex; border-bottom: 1px solid var(--border-color); margin-bottom: 20px; }
+    .tab { padding: 8px 12px; cursor: pointer; border-bottom: 2px solid transparent; font-size: 13px; font-weight: bold; opacity: 0.6; transition: all 0.2s; }
+    .tab:hover { opacity: 1; }
+    .tab.active { border-bottom-color: var(--primary); opacity: 1; color: var(--primary); }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .section { margin-bottom: 25px; }
+    .section h2 { font-size: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 6px; margin-bottom: 12px; }
+    
+    .input-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; }
+    .input-row { display: flex; gap: 8px; width: 100%; }
+    
+    input[type="text"], input[type="number"], select { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); border-radius: 6px; font-size: 13px; outline: none; transition: border 0.2s; }
+    input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--primary); }
+    
+    button { padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; transition: background 0.2s; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    button.add { background: var(--primary); color: white; width: 100%; }
+    button.add:hover { background: var(--primary-hover); }
+    button.remove { background: var(--secondary); color: var(--text-color); }
+    button.remove:hover { background: var(--secondary-hover); }
+    button.action { background: var(--secondary); color: var(--text-color); width: 100%; }
+    button.action:hover { background: var(--secondary-hover); }
+    
+    .list { display: flex; flex-direction: column; gap: 8px; }
+    .list-item { display: flex; justify-content: space-between; align-items: center; background: var(--secondary); padding: 8px 12px; border-radius: 6px; font-size: 13px; gap: 10px; }
+    .rule-text { display: flex; gap: 8px; align-items: center; flex: 1; overflow: hidden; white-space: nowrap; }
+    .rule-text span.text-content { overflow: hidden; text-overflow: ellipsis; }
+    .badge { background: var(--primary); color: white; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+    .badge.black { background: #555; }
+    
+    .toggle-label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; cursor: pointer; margin-bottom: 12px; }
+    .toggle-label input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+    .inline-number { width: 60px !important; padding: 4px 6px !important; margin: 0 4px; text-align: center; }
+  </style>
+</head>
+<body>
+  <h1><img src="icons/icon-48.png" alt="Logo"> YT Sub Filter</h1>
+  
+  <div class="tabs">
+    <div class="tab active" data-target="tab-general">General</div>
+    <div class="tab" data-target="tab-channels">Channels</div>
+    <div class="tab" data-target="tab-keywords">Keywords</div>
+    <div class="tab" data-target="tab-data">Data</div>
+  </div>
+
+  <!-- GENERAL TAB -->
+  <div id="tab-general" class="tab-content active">
+    <div class="section">
+      <h2>Master Settings</h2>
+      <label class="toggle-label">
+        <input type="checkbox" id="fade-mode-checkbox">
+        Fade Mode (Grayscale and dim videos instead of hiding)
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" id="apply-subs-only-checkbox">
+        Apply filters ONLY on the Subscriptions page
+      </label>
+      <label class="toggle-label" style="margin-top: 15px;">
+        <input type="checkbox" id="hide-watched-checkbox">
+        Hide videos watched past
+        <input type="number" id="watched-threshold" class="inline-number" min="1" max="100" value="90"> %
+      </label>
+    </div>
+
+    <div class="section">
+      <h2>Past Live Streams (VODs)</h2>
+      <label class="toggle-label">
+        <input type="checkbox" id="hide-streams-checkbox">
+        Enable VOD Filtering
+      </label>
+      <div class="input-group">
+        <div class="input-row">
+          <select id="stream-mode" style="flex: 0.9;">
+            <option value="whitelist">Hide all EXCEPT from</option>
+            <option value="blacklist">Hide ONLY from</option>
+          </select>
+          <input type="text" id="stream-channel-input" placeholder="Channel Name">
+        </div>
+        <button class="add" id="add-stream-btn">Add Channel to VOD List</button>
+      </div>
+      <div class="list" id="stream-list"></div>
+    </div>
+  </div>
+
+  <!-- CHANNELS TAB -->
+  <div id="tab-channels" class="tab-content">
+    <div class="section">
+      <h2>Blocked Channels (Global)</h2>
+      <p class="desc">Hide ALL videos from a channel, including multi-channel collaborations.</p>
+      <div class="input-group">
+        <div class="input-row">
+          <input type="text" id="blocked-channel-input" placeholder="Channel to fully hide">
+          <button class="add" id="add-blocked-channel-btn" style="width: auto;">Block</button>
+        </div>
+      </div>
+      <div class="list" id="blocked-channels-list"></div>
+    </div>
+
+    <div class="section">
+      <h2>Channel Exceptions</h2>
+      <p class="desc">Filter videos from specific channels based on a keyword.</p>
+      <div class="input-group">
+        <div class="input-row">
+          <input type="text" id="channel-input" placeholder="Channel (e.g., News)">
+          <select id="rule-mode" style="flex: 0.8;">
+            <option value="except">Keep ONLY</option>
+            <option value="only">Hide ONLY</option>
+          </select>
+          <input type="text" id="allowed-input" placeholder="Keyword">
+        </div>
+        <button class="add" id="add-rule-btn">Add Rule</button>
+      </div>
+      <div class="list" id="rules-list"></div>
+    </div>
+  </div>
+
+  <!-- KEYWORDS TAB -->
+  <div id="tab-keywords" class="tab-content">
+    <div class="section">
+      <h2>Blocked Title Keywords</h2>
+      <p class="desc">Hide ANY video that contains these exact phrases.</p>
+      <div class="input-group">
+        <div class="input-row">
+          <input type="text" id="keyword-input" placeholder="Keyword to block (e.g., Shorts)">
+          <button class="add" id="add-keyword-btn" style="width: auto;">Add</button>
+        </div>
+      </div>
+      <div class="list" id="keywords-list"></div>
+    </div>
+
+    <div class="section">
+      <h2>Regex Title Filters (Advanced)</h2>
+      <p class="desc">Block titles using Regular Expressions (e.g., \bpart\s?\d+\b).</p>
+      <div class="input-group">
+        <div class="input-row">
+          <input type="text" id="regex-input" placeholder="Regex pattern">
+          <button class="add" id="add-regex-btn" style="width: auto;">Add</button>
+        </div>
+      </div>
+      <div class="list" id="regex-list"></div>
+    </div>
+  </div>
+
+  <!-- DATA TAB -->
+  <div id="tab-data" class="tab-content">
+    <div class="section">
+      <h2>Local Backup</h2>
+      <p class="desc">Export your settings to a file, or restore them from a previous backup.</p>
+      <div class="input-group" style="flex-direction: row;">
+        <button class="action" id="export-btn">Export to JSON</button>
+        <button class="action" id="import-btn">Import from JSON</button>
+        <input type="file" id="file-input" accept=".json" style="display: none;">
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Firefox Cloud Sync</h2>
+      <p class="desc">Push your rules to your Firefox account to sync them to your other computers, or pull them down to this device.</p>
+      <div class="input-group" style="flex-direction: row;">
+        <button class="action" id="sync-push-btn">Push to Cloud</button>
+        <button class="action" id="sync-pull-btn">Pull from Cloud</button>
+      </div>
+      <p id="sync-status" style="font-size: 12px; color: green; text-align: center; margin-top: 10px; display: none;">Action successful!</p>
+    </div>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>
