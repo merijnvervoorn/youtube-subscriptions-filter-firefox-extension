@@ -2,6 +2,7 @@ let channelRules = [];
 let blockedKeywords = [];
 let blockedChannels = [];
 let regexRules = [];
+let manuallyHiddenIds = []; 
 let applyOnlyToSubs = true;
 let fadeMode = false;
 let hideWatched = false;
@@ -9,6 +10,77 @@ let watchedThreshold = 90;
 let hidePastStreams = false;
 let streamFilterMode = 'whitelist';
 let streamChannels = [];
+let manualHidePlacement = 'top-left';
+
+const MAX_HIDDEN_VIDEOS = 1000; 
+
+function injectStyles() {
+  if (document.getElementById('yt-sub-filter-styles')) {
+    document.getElementById('yt-sub-filter-styles').remove();
+  }
+  
+  const style = document.createElement('style');
+  style.id = 'yt-sub-filter-styles';
+  
+  let cssText = `
+    .yt-sub-filter-hide-btn {
+      background: rgba(0, 0, 0, 0.8) !important;
+      color: white !important;
+      border: none !important;
+      border-radius: 50% !important;
+      font-family: Arial, sans-serif !important;
+      font-weight: bold !important;
+      line-height: 1 !important;
+      cursor: pointer !important;
+      opacity: 0;
+      transition: opacity 0.2s, background 0.2s;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      z-index: 2147483647 !important; 
+    }
+    ytd-rich-item-renderer:hover .yt-sub-filter-hide-btn,
+    ytd-grid-video-renderer:hover .yt-sub-filter-hide-btn,
+    ytd-video-renderer:hover .yt-sub-filter-hide-btn,
+    yt-lockup-view-model:hover .yt-sub-filter-hide-btn {
+      opacity: 1 !important;
+      pointer-events: auto !important;
+    }
+    .yt-sub-filter-hide-btn:hover {
+      background: #ff0000 !important;
+    }
+    .placement-top-left {
+      position: absolute !important;
+      top: 8px !important;
+      left: 8px !important; 
+      width: 28px !important;
+      height: 28px !important;
+      font-size: 14px !important;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.6) !important;
+    }
+    .placement-menu {
+      position: relative !important;
+      margin-right: 8px !important;
+      width: 24px !important;
+      height: 24px !important;
+      font-size: 12px !important;
+      flex-shrink: 0 !important;
+    }
+  `;
+
+  // If the user chooses the Top-Left thumbnail placement, we aggressively disable 
+  // the inline preview player so it doesn't steal the hover state or cover the button.
+  if (manualHidePlacement === 'top-left') {
+    cssText += `
+      ytd-video-preview, #video-preview, yt-inline-player-controls {
+        display: none !important;
+      }
+    `;
+  }
+
+  style.textContent = cssText;
+  document.head.appendChild(style);
+}
 
 function loadSettingsAndFilter() {
   chrome.storage.local.get(null, (res) => {
@@ -16,6 +88,7 @@ function loadSettingsAndFilter() {
     if (res.blockedKeywords) blockedKeywords = res.blockedKeywords;
     if (res.blockedChannels) blockedChannels = res.blockedChannels;
     if (res.regexRules) regexRules = res.regexRules;
+    if (res.manuallyHiddenIds) manuallyHiddenIds = res.manuallyHiddenIds;
     if (res.applyOnlyToSubs !== undefined) applyOnlyToSubs = res.applyOnlyToSubs;
     if (res.fadeMode !== undefined) fadeMode = res.fadeMode;
     if (res.hideWatched !== undefined) hideWatched = res.hideWatched;
@@ -23,12 +96,18 @@ function loadSettingsAndFilter() {
     if (res.hidePastStreams !== undefined) hidePastStreams = res.hidePastStreams;
     if (res.streamFilterMode) streamFilterMode = res.streamFilterMode;
     if (res.streamChannels) streamChannels = res.streamChannels;
+    if (res.manualHidePlacement) manualHidePlacement = res.manualHidePlacement;
     
+    injectStyles(); 
+
     const checkedVideos = document.querySelectorAll('[data-yt-filter-checked]');
     checkedVideos.forEach(v => {
       v.removeAttribute('data-yt-filter-checked');
       delete v.dataset.ytFilteredTitle;
     });
+    
+    const allOldBtns = document.querySelectorAll('.yt-sub-filter-hide-btn');
+    allOldBtns.forEach(btn => btn.remove());
     
     filterVideos();
   });
@@ -70,25 +149,74 @@ function filterVideos() {
     const titleEl = video.querySelector('#video-title, h3.ytLockupMetadataViewModelHeadingReset');
     let channelEl = video.querySelector('ytd-channel-name a, .ytContentMetadataViewModelMetadataRow a[href^="/@"]');
     
+    let videoId = null;
+    const linkEl = video.querySelector('a[href*="/watch?v="]');
+    if (linkEl) {
+      const match = linkEl.getAttribute('href').match(/v=([a-zA-Z0-9_-]{11})/);
+      if (match) videoId = match[1];
+    }
+    
     if (!channelEl) {
       channelEl = video.querySelector('.ytContentMetadataViewModelMetadataRow:first-child');
     }
     
-    if (titleEl && channelEl) {
+    if (titleEl && channelEl && videoId) {
       const rawTitle = titleEl.getAttribute('title') || titleEl.textContent;
       const rawChannel = channelEl.getAttribute('title') || channelEl.textContent;
       
       if (rawTitle && rawChannel) {
         const title = rawTitle.toLowerCase().trim();
         const channel = rawChannel.toLowerCase().trim();
+        const originalTitle = rawTitle.trim();
         
         if (video.dataset.ytFilteredTitle === title) return;
         video.dataset.ytFilteredTitle = title;
         video.setAttribute('data-yt-filter-checked', 'true');
         
+        if (manualHidePlacement !== 'none' && !video.querySelector('.yt-sub-filter-hide-btn')) {
+          const hideBtn = document.createElement('button');
+          hideBtn.className = 'yt-sub-filter-hide-btn';
+          hideBtn.textContent = '✕';
+          hideBtn.title = 'Local Hide (Does not affect YouTube algorithm)';
+          hideBtn.addEventListener('click', (e) => {
+            e.preventDefault(); 
+            e.stopPropagation();
+            if (!manuallyHiddenIds.includes(videoId)) {
+              manuallyHiddenIds.push(videoId);
+              if (manuallyHiddenIds.length > MAX_HIDDEN_VIDEOS) {
+                manuallyHiddenIds.shift();
+              }
+              chrome.storage.local.set({ manuallyHiddenIds });
+            }
+          });
+          
+          if (manualHidePlacement === 'top-left') {
+            hideBtn.classList.add('placement-top-left');
+            video.style.position = 'relative'; 
+            video.appendChild(hideBtn); 
+          } else if (manualHidePlacement === 'menu') {
+            hideBtn.classList.add('placement-menu');
+            const menuContainer = video.querySelector('ytd-menu-renderer, .ytLockupMetadataViewModelMenuButton');
+            if (menuContainer && menuContainer.parentNode) {
+              menuContainer.parentNode.style.display = 'flex';
+              menuContainer.parentNode.style.alignItems = 'center';
+              menuContainer.parentNode.insertBefore(hideBtn, menuContainer);
+            } else {
+              hideBtn.classList.remove('placement-menu');
+              hideBtn.classList.add('placement-top-left');
+              video.style.position = 'relative';
+              video.appendChild(hideBtn);
+            }
+          }
+        }
+
         let shouldHide = false;
         
         if (filteringActive) {
+          if (manuallyHiddenIds.includes(videoId)) {
+            shouldHide = true;
+          }
+
           if (hideWatched && !shouldHide) {
             let watchedPercentage = 0;
             const oldProgressEl = video.querySelector('ytd-thumbnail-overlay-resume-playback-renderer #progress');
@@ -152,15 +280,12 @@ function filterVideos() {
           }
         }
         
-        const wrapper = video.closest('ytd-rich-item-renderer, ytd-grid-video-renderer') || video;
+        const wrapper = video;
 
         if (shouldHide) {
           if (fadeMode) {
-            // Apply Fade Styles
             wrapper.style.setProperty('opacity', '0.2', 'important');
             wrapper.style.setProperty('filter', 'grayscale(100%)', 'important');
-            
-            // Ensure visibility properties are active
             wrapper.style.display = '';
             wrapper.style.width = '';
             wrapper.style.height = '';
@@ -168,7 +293,6 @@ function filterVideos() {
             wrapper.style.padding = '';
             wrapper.style.visibility = '';
           } else {
-            // Standard Nuke/Hide
             wrapper.style.setProperty('display', 'none', 'important');
             wrapper.style.setProperty('width', '0', 'important');
             wrapper.style.setProperty('height', '0', 'important');
@@ -180,7 +304,6 @@ function filterVideos() {
             wrapper.style.setProperty('pointer-events', 'none', 'important');
           }
         } else {
-          // Restore Completely
           wrapper.style.display = '';
           wrapper.style.width = '';
           wrapper.style.height = '';

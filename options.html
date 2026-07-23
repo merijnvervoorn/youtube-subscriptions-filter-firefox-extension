@@ -30,6 +30,9 @@
     h1 img { width: 28px; height: 28px; border-radius: 4px; }
     p.desc { opacity: 0.8; margin-bottom: 15px; font-size: 13px; line-height: 1.4; }
     
+    .info-box { background: rgba(255, 0, 0, 0.1); border-left: 3px solid var(--primary); padding: 10px 12px; font-size: 12px; margin-bottom: 15px; border-radius: 0 4px 4px 0; }
+    .info-box strong { color: var(--primary); }
+
     /* Tabs Navigation */
     .tabs { display: flex; border-bottom: 1px solid var(--border-color); margin-bottom: 20px; }
     .tab { padding: 8px 12px; cursor: pointer; border-bottom: 2px solid transparent; font-size: 13px; font-weight: bold; opacity: 0.6; transition: all 0.2s; }
@@ -50,7 +53,7 @@
     button { padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; transition: background 0.2s; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 6px; }
     button.add { background: var(--primary); color: white; width: 100%; }
     button.add:hover { background: var(--primary-hover); }
-    button.remove { background: var(--secondary); color: var(--text-color); }
+    button.remove { background: var(--secondary); color: var(--text-color); width: 100%; }
     button.remove:hover { background: var(--secondary-hover); }
     button.action { background: var(--secondary); color: var(--text-color); width: 100%; }
     button.action:hover { background: var(--secondary-hover); }
@@ -73,7 +76,7 @@
   <div class="tabs">
     <div class="tab active" data-target="tab-general">General</div>
     <div class="tab" data-target="tab-channels">Channels</div>
-    <div class="tab" data-target="tab-keywords">Keywords</div>
+    <div class="tab" data-target="tab-keywords">Manual & Keywords</div>
     <div class="tab" data-target="tab-data">Data</div>
   </div>
 
@@ -120,7 +123,7 @@
   <div id="tab-channels" class="tab-content">
     <div class="section">
       <h2>Blocked Channels (Global)</h2>
-      <p class="desc">Hide ALL videos from a channel, including multi-channel collaborations.</p>
+      <p class="desc">Hide ALL videos from a channel.</p>
       <div class="input-group">
         <div class="input-row">
           <input type="text" id="blocked-channel-input" placeholder="Channel to fully hide">
@@ -148,11 +151,27 @@
     </div>
   </div>
 
-  <!-- KEYWORDS TAB -->
+  <!-- KEYWORDS & MANUAL TAB -->
   <div id="tab-keywords" class="tab-content">
     <div class="section">
+      <h2>Manual Hide Button</h2>
+      
+      <div class="info-box">
+        <strong>Algorithm Safe:</strong> YouTube's native 3-dot "Hide" button trains the algorithm to stop recommending a channel to you. This extension's manual hide button is strictly local—it cleans your feed without punishing the creator.
+      </div>
+      
+      <div class="input-group">
+        <select id="manual-hide-placement">
+          <option value="top-left">Button Placement: Top Left of Thumbnail</option>
+          <option value="menu">Button Placement: Next to the 3-Dot Menu</option>
+          <option value="none">Button Placement: Disabled (Do not show '✕')</option>
+        </select>
+        <button class="remove" id="clear-manual-btn" style="margin-top: 8px;">Clear All Manually Hidden Videos</button>
+      </div>
+    </div>
+
+    <div class="section">
       <h2>Blocked Title Keywords</h2>
-      <p class="desc">Hide ANY video that contains these exact phrases.</p>
       <div class="input-group">
         <div class="input-row">
           <input type="text" id="keyword-input" placeholder="Keyword to block (e.g., Shorts)">
@@ -164,7 +183,6 @@
 
     <div class="section">
       <h2>Regex Title Filters (Advanced)</h2>
-      <p class="desc">Block titles using Regular Expressions (e.g., \bpart\s?\d+\b).</p>
       <div class="input-group">
         <div class="input-row">
           <input type="text" id="regex-input" placeholder="Regex pattern">
@@ -189,7 +207,7 @@
 
     <div class="section">
       <h2>Firefox Cloud Sync</h2>
-      <p class="desc">Push your rules to your Firefox account to sync them to your other computers, or pull them down to this device.</p>
+      <p class="desc">Push your rules to your Firefox account, or pull them down to this device.</p>
       <div class="input-group" style="flex-direction: row;">
         <button class="action" id="sync-push-btn">Push to Cloud</button>
         <button class="action" id="sync-pull-btn">Pull from Cloud</button>

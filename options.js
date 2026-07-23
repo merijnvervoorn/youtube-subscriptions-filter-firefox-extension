@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-  // Tab Navigation Logic
+  // Tab Navigation
   document.querySelectorAll('.tab').forEach(tab => {
     tab.addEventListener('click', (e) => {
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -23,6 +23,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const allowedInput = document.getElementById('allowed-input');
   const keywordInput = document.getElementById('keyword-input');
   const regexInput = document.getElementById('regex-input');
+  const manualHidePlacement = document.getElementById('manual-hide-placement');
+  const clearManualBtn = document.getElementById('clear-manual-btn');
 
   // Lists
   const streamList = document.getElementById('stream-list');
@@ -40,14 +42,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const syncStatus = document.getElementById('sync-status');
 
   let settings = { 
-    channelRules: [], blockedKeywords: [], blockedChannels: [], regexRules: [],
+    channelRules: [], blockedKeywords: [], blockedChannels: [], regexRules: [], manuallyHiddenIds: [],
     applyOnlyToSubs: true, fadeMode: false, hideWatched: false, watchedThreshold: 90,
-    hidePastStreams: false, streamFilterMode: 'whitelist', streamChannels: [] 
+    hidePastStreams: false, streamFilterMode: 'whitelist', streamChannels: [],
+    manualHidePlacement: 'top-left'
   };
 
   function loadSettings() {
     chrome.storage.local.get(null, (res) => {
       Object.assign(settings, res);
+      if (!settings.manuallyHiddenIds) settings.manuallyHiddenIds = [];
       
       applySubsOnlyCheckbox.checked = settings.applyOnlyToSubs ?? true;
       fadeModeCheckbox.checked = settings.fadeMode ?? false;
@@ -55,7 +59,13 @@ document.addEventListener('DOMContentLoaded', () => {
       watchedThreshold.value = settings.watchedThreshold ?? 90;
       hideStreamsCheckbox.checked = settings.hidePastStreams ?? false;
       streamMode.value = settings.streamFilterMode ?? 'whitelist';
+      manualHidePlacement.value = settings.manualHidePlacement ?? 'top-left';
       render();
+      
+      // Cleanup old bad data structure if it exists from previous version
+      if (res.manuallyHiddenTitles) {
+        chrome.storage.local.remove('manuallyHiddenTitles');
+      }
     });
   }
 
@@ -77,7 +87,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   importBtn.addEventListener('click', () => fileInput.click());
-
   fileInput.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -86,24 +95,18 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const importedData = JSON.parse(event.target.result);
         Object.assign(settings, importedData);
-        saveSettings(); loadSettings();
-        showStatus('Backup imported!');
+        saveSettings(); loadSettings(); showStatus('Backup imported!');
       } catch (err) { alert("Invalid backup file."); }
     };
     reader.readAsText(file);
     fileInput.value = ''; 
   });
 
-  syncPushBtn.addEventListener('click', () => {
-    chrome.storage.sync.set(settings, () => showStatus('Pushed to Firefox Cloud!'));
-  });
-
+  syncPushBtn.addEventListener('click', () => { chrome.storage.sync.set(settings, () => showStatus('Pushed to Firefox Cloud!')); });
   syncPullBtn.addEventListener('click', () => {
     chrome.storage.sync.get(null, (res) => {
       if (Object.keys(res).length === 0) return alert('No data found in cloud.');
-      Object.assign(settings, res);
-      saveSettings(); loadSettings();
-      showStatus('Pulled from Firefox Cloud!');
+      Object.assign(settings, res); saveSettings(); loadSettings(); showStatus('Pulled from Firefox Cloud!');
     });
   });
 
@@ -114,6 +117,14 @@ document.addEventListener('DOMContentLoaded', () => {
   watchedThreshold.addEventListener('change', (e) => { settings.watchedThreshold = parseInt(e.target.value, 10) || 90; saveSettings(); });
   hideStreamsCheckbox.addEventListener('change', (e) => { settings.hidePastStreams = e.target.checked; saveSettings(); });
   streamMode.addEventListener('change', (e) => { settings.streamFilterMode = e.target.value; saveSettings(); });
+  manualHidePlacement.addEventListener('change', (e) => { settings.manualHidePlacement = e.target.value; saveSettings(); });
+  
+  clearManualBtn.addEventListener('click', () => {
+    if (confirm("Are you sure you want to clear your history of manually hidden videos?")) {
+      settings.manuallyHiddenIds = [];
+      saveSettings();
+    }
+  });
 
   function renderList(container, dataArray, renderCallback) {
     container.textContent = '';
@@ -145,6 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Inputs
   document.getElementById('add-stream-btn').addEventListener('click', () => { if (streamChannelInput.value.trim()) { settings.streamChannels.push(streamChannelInput.value.trim()); streamChannelInput.value = ''; saveSettings(); render(); } });
   document.getElementById('add-blocked-channel-btn').addEventListener('click', () => { if (blockedChannelInput.value.trim()) { settings.blockedChannels.push(blockedChannelInput.value.trim()); blockedChannelInput.value = ''; saveSettings(); render(); } });
   document.getElementById('add-rule-btn').addEventListener('click', () => {
