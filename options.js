@@ -9,6 +9,15 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // Automatically focus on specific tabs based on URL parameters
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('tab') === 'data') {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.querySelector('.tab[data-target="tab-data"]').classList.add('active');
+    document.getElementById('tab-data').classList.add('active');
+  }
+
   // Toggles & Inputs
   const applySubsOnlyCheckbox = document.getElementById('apply-subs-only-checkbox');
   const fadeModeCheckbox = document.getElementById('fade-mode-checkbox');
@@ -39,7 +48,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const fileInput = document.getElementById('file-input');
   const syncPushBtn = document.getElementById('sync-push-btn');
   const syncPullBtn = document.getElementById('sync-pull-btn');
-  const syncStatus = document.getElementById('sync-status');
 
   let settings = { 
     channelRules: [], blockedKeywords: [], blockedChannels: [], regexRules: [], manuallyHiddenIds: [],
@@ -62,51 +70,117 @@ document.addEventListener('DOMContentLoaded', () => {
       manualHidePlacement.value = settings.manualHidePlacement ?? 'top-left';
       render();
       
-      // Cleanup old bad data structure if it exists from previous version
       if (res.manuallyHiddenTitles) {
         chrome.storage.local.remove('manuallyHiddenTitles');
       }
     });
   }
 
-  function saveSettings() { chrome.storage.local.set(settings); }
-
-  function showStatus(msg) {
-    syncStatus.textContent = msg;
-    syncStatus.style.display = 'block';
-    setTimeout(() => { syncStatus.style.display = 'none'; }, 3000);
+  function saveSettings(callback) { 
+    chrome.storage.local.set(settings, () => {
+      if (typeof callback === 'function') callback();
+    }); 
   }
 
   // --- DATA MANAGEMENT ---
+  
+  // EXPORT
   exportBtn.addEventListener('click', () => {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(settings, null, 2));
+    if (window.innerWidth < 600) {
+      // Focus directly on the Data tab when opening the full page
+      chrome.tabs.create({ url: chrome.runtime.getURL('options.html?tab=data') });
+      return;
+    }
+
+    const blob = new Blob([JSON.stringify(settings, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
     const dlAnchorElem = document.createElement('a');
-    dlAnchorElem.setAttribute("href", dataStr);
+    dlAnchorElem.setAttribute("href", url);
     dlAnchorElem.setAttribute("download", "ytsubfilter-backup.json");
+    document.body.appendChild(dlAnchorElem);
     dlAnchorElem.click();
+    document.body.removeChild(dlAnchorElem);
+    setTimeout(() => URL.revokeObjectURL(url), 500);
   });
 
-  importBtn.addEventListener('click', () => fileInput.click());
+  // IMPORT
+  importBtn.addEventListener('click', () => {
+    if (window.innerWidth < 600) {
+      // Focus directly on the Data tab when opening the full page
+      chrome.tabs.create({ url: chrome.runtime.getURL('options.html?tab=data') });
+      return;
+    }
+    fileInput.click();
+  });
+
   fileInput.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
+
     const reader = new FileReader();
-    reader.onload = (event) => {
+    
+    reader.onload = function(event) {
       try {
-        const importedData = JSON.parse(event.target.result);
-        Object.assign(settings, importedData);
-        saveSettings(); loadSettings(); showStatus('Backup imported!');
-      } catch (err) { alert("Invalid backup file."); }
+        let importedData;
+        try {
+          importedData = JSON.parse(event.target.result);
+        } catch (err) {
+          importedData = JSON.parse(event.target.result.trim() + "\n}"); 
+        }
+        
+        for (let key in importedData) {
+          settings[key] = importedData[key];
+        }
+
+        chrome.storage.local.clear(() => {
+          chrome.storage.local.set(settings, () => {
+            loadSettings();
+            alert("Settings imported successfully!"); 
+          });
+        });
+      } catch (err) {
+        alert("Failed to read backup file. It may be corrupted. Error: " + err.message);
+      }
     };
+
+    reader.onloadend = function() {
+      fileInput.value = ''; 
+    };
+
     reader.readAsText(file);
-    fileInput.value = ''; 
   });
 
-  syncPushBtn.addEventListener('click', () => { chrome.storage.sync.set(settings, () => showStatus('Pushed to Firefox Cloud!')); });
+  // CLOUD SYNC
+  syncPushBtn.addEventListener('click', () => { 
+    const syncData = { ...settings };
+    delete syncData.manuallyHiddenIds; 
+
+    chrome.storage.sync.set(syncData, () => { 
+      if (chrome.runtime.lastError) {
+        alert('Sync Error: ' + chrome.runtime.lastError.message);
+      } else {
+        alert('Settings successfully pushed to Firefox Cloud!'); 
+      }
+    }); 
+  });
+  
   syncPullBtn.addEventListener('click', () => {
     chrome.storage.sync.get(null, (res) => {
-      if (Object.keys(res).length === 0) return alert('No data found in cloud.');
-      Object.assign(settings, res); saveSettings(); loadSettings(); showStatus('Pulled from Firefox Cloud!');
+      if (chrome.runtime.lastError) {
+        return alert('Sync Error: ' + chrome.runtime.lastError.message);
+      }
+      if (!res || Object.keys(res).length === 0) return alert('No data found in cloud.');
+      
+      const localHidden = settings.manuallyHiddenIds;
+      Object.assign(settings, res); 
+      settings.manuallyHiddenIds = localHidden;
+
+      chrome.storage.local.clear(() => {
+        saveSettings(() => {
+          loadSettings(); 
+          alert('Settings successfully pulled from Firefox Cloud!');
+        });
+      });
     });
   });
 
@@ -123,6 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (confirm("Are you sure you want to clear your history of manually hidden videos?")) {
       settings.manuallyHiddenIds = [];
       saveSettings();
+      alert("Manually hidden videos history cleared.");
     }
   });
 

@@ -53,8 +53,11 @@
     button { padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; transition: background 0.2s; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 6px; }
     button.add { background: var(--primary); color: white; width: 100%; }
     button.add:hover { background: var(--primary-hover); }
-    button.remove { background: var(--secondary); color: var(--text-color); width: 100%; }
+    
+    /* FIX: Removed the 100% width from the list remove buttons */
+    button.remove { background: var(--secondary); color: var(--text-color); }
     button.remove:hover { background: var(--secondary-hover); }
+    
     button.action { background: var(--secondary); color: var(--text-color); width: 100%; }
     button.action:hover { background: var(--secondary-hover); }
     
@@ -166,7 +169,8 @@
           <option value="menu">Button Placement: Next to the 3-Dot Menu</option>
           <option value="none">Button Placement: Disabled (Do not show '✕')</option>
         </select>
-        <button class="remove" id="clear-manual-btn" style="margin-top: 8px;">Clear All Manually Hidden Videos</button>
+        <!-- Changed this button to use the 'action' class so it retains the 100% width -->
+        <button class="action" id="clear-manual-btn" style="margin-top: 8px; color: var(--primary);">Clear All Manually Hidden Videos</button>
       </div>
     </div>
 
